@@ -689,6 +689,14 @@
         let timerInterval = null;
         let isRunning = false;
         let audioCtx = null;
+        let alarmAudio = null;
+
+        // Preload alarm audio file
+        function preloadAlarmAudio() {
+            alarmAudio = new Audio('mixkit-alert-alarm-1005.wav');
+            alarmAudio.preload = 'auto';
+            alarmAudio.volume = 1.0; // Full volume
+        }
 
         // --- DOM Elements ---
         const hoursEl = document.getElementById('hours');
@@ -716,33 +724,85 @@
             }
         }
 
-        function playBeep(duration, frequency = 800, type = 'sine') {
+        // Classic alarm beep for countdown (3, 2, 1)
+        function playCountdownBeep(count) {
             if (!audioCtx) return;
             
-            const oscillator = audioCtx.createOscillator();
-            const gainNode = audioCtx.createGain();
-
-            oscillator.connect(gainNode);
-            gainNode.connect(audioCtx.destination);
-
-            oscillator.type = type;
-            oscillator.frequency.value = frequency;
-
-            // Envelope
-            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
-            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-
-            oscillator.start(audioCtx.currentTime);
-            oscillator.stop(audioCtx.currentTime + duration);
+            const now = audioCtx.currentTime;
+            const frequency = 1000; // Classic alarm frequency
+            const duration = 0.15;
+            
+            // Simple square wave for classic alarm sound
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'square';
+            osc.frequency.value = frequency;
+            
+            // Sharp attack and decay
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.3, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            
+            osc.start(now);
+            osc.stop(now + duration);
         }
 
+        // Classic alarm sound (alternating high-low beeps)
+        function playClassicAlarm() {
+            if (!audioCtx) return;
+            
+            const now = audioCtx.currentTime;
+            const beepDuration = 0.2;
+            const gapDuration = 0.15;
+            const cycleCount = 20; // Number of beeps
+            
+            for (let i = 0; i < cycleCount; i++) {
+                const beepStart = now + (i * (beepDuration + gapDuration));
+                const frequency = (i % 2 === 0) ? 1200 : 900; // Alternating high-low
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'square'; // Classic alarm tone
+                osc.frequency.value = frequency;
+                
+                // Loud and sharp
+                gain.gain.setValueAtTime(0, beepStart);
+                gain.gain.linearRampToValueAtTime(0.4, beepStart + 0.01);
+                gain.gain.setValueAtTime(0.4, beepStart + beepDuration - 0.02);
+                gain.gain.linearRampToValueAtTime(0.001, beepStart + beepDuration);
+                
+                osc.start(beepStart);
+                osc.stop(beepStart + beepDuration);
+            }
+        }
+
+        // Complete timer completion sound sequence
+        function playCompletionSound() {
+            // Play the alarm audio file
+            if (alarmAudio) {
+                alarmAudio.currentTime = 0; // Reset to start
+                alarmAudio.play().catch(err => {
+                    console.error('Error playing alarm:', err);
+                    // Fallback to classic alarm if file fails
+                    playClassicAlarm();
+                });
+            } else {
+                // Fallback to classic alarm if audio not loaded
+                playClassicAlarm();
+            }
+        }
+
+        // Legacy SOS function (kept for compatibility)
         function playSOS() {
             const shortBeep = 0.2;
             const longBeep = 0.6;
-            const gap = 0.1; // small gap between beeps
-            const letterGap = 0.4; // gap between letters
+            const gap = 0.1;
+            const letterGap = 0.4;
             
-            // We schedule these ahead of time
             let time = audioCtx.currentTime;
 
             const playTone = (dur) => {
@@ -751,9 +811,10 @@
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
                 osc.type = 'square';
-                osc.frequency.value = 1000; // Higher pitch for SOS
+                osc.frequency.value = 1000;
                 
-                gain.gain.setValueAtTime(0.1, time);
+                gain.gain.setValueAtTime(0, time);
+                gain.gain.linearRampToValueAtTime(0.1, time + 0.01);
                 gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
                 
                 osc.start(time);
@@ -781,7 +842,7 @@
                     playTone(shortBeep);
                     time += shortBeep + gap;
                 }
-                time += 1.0; // Pause before repeat
+                time += 1.0;
             }
         }
 
@@ -844,13 +905,13 @@
             if (timeRemaining > 0) {
                 timeRemaining--;
                 
-                // Sound Effects for countdown 3, 2, 1
+                // Professional countdown sounds at 3, 2, 1
                 if (timeRemaining === 3) {
-                    playBeep(0.3, 800, 'square');
+                    playCountdownBeep(3);
                 } else if (timeRemaining === 2) {
-                    playBeep(0.3, 900, 'square');
+                    playCountdownBeep(2);
                 } else if (timeRemaining === 1) {
-                    playBeep(0.3, 1000, 'square');
+                    playCountdownBeep(1);
                 }
 
                 updateDisplay();
@@ -864,10 +925,10 @@
                 // Show Completion
                 completionMsg.style.display = 'block';
                 
-                // Play SOS sound when timer reaches zero
+                // Play professional completion sound (bass impact + success chime)
                 setTimeout(() => {
-                    playSOS();
-                }, 500);
+                    playCompletionSound();
+                }, 100);
             }
         }
 
@@ -959,6 +1020,7 @@
         // Audio Unlock
         enterBtn.addEventListener('click', () => {
             initAudio();
+            preloadAlarmAudio(); // Preload the alarm sound
             audioOverlay.style.opacity = '0';
             setTimeout(() => {
                 audioOverlay.style.display = 'none';
@@ -968,6 +1030,7 @@
         audioOverlay.addEventListener('click', (e) => {
             if(e.target === audioOverlay) {
                 initAudio();
+                preloadAlarmAudio(); // Preload the alarm sound
                 audioOverlay.style.opacity = '0';
                 setTimeout(() => {
                     audioOverlay.style.display = 'none';
@@ -977,6 +1040,9 @@
 
         // Initialize Display
         updateDisplay();
+        
+        // Preload alarm audio on page load
+        preloadAlarmAudio();
 
     </script>
 </body>
