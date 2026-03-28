@@ -693,7 +693,7 @@
 
         // Preload alarm audio file
         function preloadAlarmAudio() {
-            alarmAudio = new Audio('mixkit-alert-alarm-1005.wav');
+            alarmAudio = new Audio('fire_alarm.mp3');
             alarmAudio.preload = 'auto';
             alarmAudio.volume = 1.0; // Full volume
         }
@@ -958,6 +958,12 @@
                 startBtn.textContent = "Resume";
                 startBtn.disabled = false;
                 pauseBtn.disabled = true;
+                
+                // Stop alarm if playing
+                if (alarmAudio && !alarmAudio.paused) {
+                    alarmAudio.pause();
+                    alarmAudio.currentTime = 0;
+                }
             }
         }
 
@@ -965,6 +971,12 @@
             clearInterval(timerInterval);
             timerInterval = null;
             isRunning = false;
+            
+            // Stop alarm if playing
+            if (alarmAudio && !alarmAudio.paused) {
+                alarmAudio.pause();
+                alarmAudio.currentTime = 0;
+            }
             
             // Update duration from inputs
             const hours = parseInt(hoursInput.value) || 0;
